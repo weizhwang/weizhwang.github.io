@@ -1,0 +1,29 @@
+---
+layout: site
+---
+{% comment %}
+  A blog post: date, title, an optional lead, then the body in one column.
+  Front matter: lead (one or two sentences, shown under the title and in the
+  blog list; lead_on_page: false keeps it to the list), note (a short status
+  line), math (true loads MathJax for $$...$$ in the body).
+  In formulas, \class{t-a}{...}, t-b and t-c colour a term (site.css).
+{% endcomment %}
+<article class="post">
+<p class="post__meta"><time datetime="{{ page.date | date: "%Y-%m-%d" }}">{{ page.date | date: "%B %-d, %Y" }}</time>{% if page.note %}<span>{{ page.note }}</span>{% endif %}</p>
+<h1 class="post__title">{{ page.title }}</h1>
+{%- if page.lead and page.lead_on_page != false %}
+<p class="post__lead">{{ page.lead }}</p>
+{%- endif %}
+<div class="prose post__body">
+{{ content }}
+</div>
+</article>
+{%- if page.math %}
+<script>
+  window.MathJax = {
+    tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
+    options: { skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"] }
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" async></script>
+{%- endif %}

@@ -1,0 +1,24 @@
+---
+layout: site
+title: "Blog"
+permalink: /blog/
+---
+
+{% include base_path %}
+
+<h1 class="page-title">Blog</h1>
+<p class="page-lead">Notes on work in progress.</p>
+
+<section class="section post-list">
+{% for post in site.posts %}
+<article class="post-item">
+<time datetime="{{ post.date | date: "%Y-%m-%d" }}">{{ post.date | date: "%b %-d, %Y" }}</time>
+<div>
+<a class="post-item__title" href="{{ base_path }}{{ post.url }}">{{ post.title }}</a>
+{%- if post.lead %}
+<p class="post-item__lead">{{ post.lead }}</p>
+{%- endif %}
+</div>
+</article>
+{% endfor %}
+</section>
