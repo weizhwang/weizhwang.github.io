@@ -149,7 +149,7 @@ $$
 
 两者之差的可复现部分是 15.7 nats。我们用重要性采样估计了这些 prompt 上的 $$\mathrm{KL}(\hat p\,\Vert \,q)$$，它等于精确倾斜沿基座路径的能量，结果同样是 15.7 nats。大小相等并不说明方向正确；逐个 prompt 来看，这两个量的相关系数是 0.65。
 
-这里有两点限制。测量的规模很小；而且在单次运行里，两者之差大部分是噪声，182 nats 中有 167 是该次运行特有的。第 6 节会再谈这一点。
+这里有两点限制。测量的规模很小；而且在单次运行里，两者之差大部分是噪声，182 nats 中有 167 是该次运行特有的。
 
 ### 3.4 案例：放大原始更新
 
@@ -275,37 +275,10 @@ ReFL、DRaFT 和 AlignProp 让奖励的梯度反向穿过采样器。它们要�
 我们统计有多少图像落在基座的图像流形上。流形这样估计：在 CLIP 空间里，以同一 prompt 的基座样本为中心取近邻球 [20]。在训练 prompt 上，新抽的基座样本有 79% 落在流形上，EBC 加 null 控制变量的图像有 77%。三种奖励梯度方法在每次运行里都不超过 10%。在相同的 IR 下，它们的 HPS 也低于基座直接从 $$N$$ 个样本里挑最好的所能达到的水平。
 
 <figure class="fig-photo">
+<div class="fig-cols" lang="en"><span>a photo of a bench and a sports ball</span><span>a photo of a toothbrush and a snowboard</span><span>a photo of a toaster and an oven</span><span>a photo of a broccoli and a vase</span></div>
 <img src="/images/blog/ebc/samples.jpg" alt="四个 prompt 的生成图像，排成三行。" width="1044" height="788">
-<figcaption><strong>图 3.</strong> ReFL 的高奖励来自同一种过饱和的画风。前四个训练 prompt，每个一张图。从上到下：Stable Diffusion v1.5；EBC 加 null 控制变量（\(\beta=3\)）；ReFL，算力为 EBC 的两倍。</figcaption>
+<figcaption><strong>图 3.</strong> ReFL 画出了两个物体，但画风总是同一种过饱和的样子。前四个训练 prompt 各一张图，prompt 原文写在各列上方。从上到下：Stable Diffusion v1.5；EBC 加 null 控制变量（\(\beta=3\)）；ReFL，算力为 EBC 的两倍。</figcaption>
 </figure>
-
-## 6. 讨论与未解决的问题
-
-这个方法把两个问题分开回答。在什么数据上训练，由推断来回答：跑一次无偏的 SMC，再用桥把端点提升成倾斜路径。训练流程自己会加进什么，由对照来回答：同一个训练流程，去掉奖励再跑一遍。
-
-$$
-\epsilon_{\mathrm{cv}}=\underbrace{\epsilon_\theta}_{\text{基座}}+\;\beta\,\Big(
-\class{t-a}{\underbrace{\epsilon_{\mathrm{EBC}}}_{\text{在 SMC 端点上训练}}}-
-\class{t-b}{\underbrace{\epsilon_{\mathrm{null}}}_{\text{在基座样本上训练}}}\Big).
-$$
-
-还有几个没有解决的问题。
-
-- **倾斜不足。**蒸馏后的模型在训练 prompt 上的 IR 是 0.57，而它所学的 SMC 达到 1.55。
-- **修正项的噪声。**在单次运行里，修正项的路径 KL 有 91% 是该次运行特有的，大部分集中在链的最后十步。有两个补救办法还没有试过：对多次运行的修正取平均，以及在链的末尾关掉修正。
-- **倾斜不为零时的偏差。**修正只在倾斜为零时精确。剩余的偏差在理论上是二阶的，我们的测量还分辨不出来。
-- **可微的奖励。**奖励有梯度时，ReFL 和 DRaFT 的奖励比这里任何模型都高，但离开了图像流形。怎样利用梯度又不离开流形，例如把梯度用在为 EBC 生成数据的 SMC 提议分布里，还没有答案。
-- **适用范围。**这里只有一个模型、一个奖励和一个倾斜强度。在 MNIST 上的一个较小的实验里，算力加到约十倍时 RTB 会超过 EBC。我们主张的是算力效率，不是更好的极限。
-
-欢迎通过[邮件](mailto:{{ site.author.email }})交流。
-
-## 实现细节
-
-采样器是 $$\eta=1$$ 的 100 步 DDIM，也就是这个时间网格上的 DDPM 祖先采样链。SMC 用的是不带梯度的 URGE，每个 prompt 用 $$N=64$$ 个粒子。它在少数几个固定的步上重采样，以预测的干净图像的奖励为势函数；各步势函数的增量逐项相消，所以加权端点对 $$q$$ 是相合的。$$\epsilon_{\mathrm{EBC}}$$ 和 $$\epsilon_{\mathrm{null}}$$ 都是 UNet 上秩为 8 的 LoRA，对引导后的预测用去噪损失训练 4000 步，批大小为 8，并在留出的端点上早停。
-
-在一张图上做一次 UNet 前向计 1 个前向当量，带引导的一步计 2 个，一次反向传播计 2 个。每种方法都用每个 prompt 三张图来评测。DPOK、RTB 和 Adjoint Matching 的学习率在 EBC 的算力下扫描选出，表中给出的是两倍算力下的模型。第 5.3 节的比较和第 3.3 节的单次特有占比用的运行次数较少，文中已分别注明。
-
-图 1 和图 2 使用由数值积分算出的精确网络，以及同一条 100 步链。
 
 ## 参考文献
 

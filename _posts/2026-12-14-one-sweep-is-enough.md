@@ -147,7 +147,7 @@ The numbers are in nats, measured on 96 base trajectories of 8 training prompts 
 
 The reproducible part of the difference has 15.7 nats. Our importance-sampling estimate of $$\mathrm{KL}(\hat p\,\Vert \,q)$$ on these prompts, which is the energy of the exact tilt along base paths, is also 15.7 nats. Equal size does not show that the direction is right; across prompts the two quantities have correlation 0.65.
 
-Two limits apply. The measurement is small. And in a single run the difference is mostly noise: 167 of its 182 nats are specific to the run. We return to this in Section 6.
+Two limits apply. The measurement is small. And in a single run the difference is mostly noise: 167 of its 182 nats are specific to the run.
 
 ### 3.4 A Case Study: Amplifying the Raw Update
 
@@ -273,37 +273,10 @@ ReFL, DRaFT and AlignProp backpropagate the reward through the sampler. They nee
 We count the images that lie on the base's image manifold, estimated by nearest-neighbor balls around base samples of the same prompt in CLIP space [20]. On the training prompts these are 79% of fresh base samples and 77% of the images of EBC with the null control variate. For the three reward-gradient methods the share is at most 10% in every run. At equal IR, their HPS is also below what the base reaches by picking the best of $$N$$ samples.
 
 <figure class="fig-photo">
+<div class="fig-cols" lang="en"><span>a photo of a bench and a sports ball</span><span>a photo of a toothbrush and a snowboard</span><span>a photo of a toaster and an oven</span><span>a photo of a broccoli and a vase</span></div>
 <img src="/images/blog/ebc/samples.jpg" alt="A grid of generated images for four prompts in three rows." width="1044" height="788">
-<figcaption><strong>Figure 3.</strong> ReFL buys its reward with one over-saturated style. The first four training prompts, one image each. Rows, top to bottom: Stable Diffusion v1.5; EBC with the null control variate (\(\beta=3\)); ReFL at twice EBC's compute.</figcaption>
+<figcaption><strong>Figure 3.</strong> ReFL draws both objects, but always in the same over-saturated style. One image for each of the first four training prompts, written above the columns. Rows, top to bottom: Stable Diffusion v1.5; EBC with the null control variate (\(\beta=3\)); ReFL at twice EBC's compute.</figcaption>
 </figure>
-
-## 6. Discussion and Open Problems
-
-The method separates two questions. What to train on is answered by inference: one unbiased sweep, lifted to tilted paths by the bridge. What the trainer adds on its own is answered by a control: the same trainer without the reward.
-
-$$
-\epsilon_{\mathrm{cv}}=\underbrace{\epsilon_\theta}_{\text{base}}+\;\beta\,\Big(
-\class{t-a}{\underbrace{\epsilon_{\mathrm{EBC}}}_{\text{trainer on SMC endpoints}}}-
-\class{t-b}{\underbrace{\epsilon_{\mathrm{null}}}_{\text{trainer on base samples}}}\Big).
-$$
-
-Several problems are open.
-
-- **Under-tilting.** The distilled model reaches an IR of 0.57 on the training prompts. The SMC sweep it learns from reaches 1.55.
-- **Noise of the correction.** In a single run, 91% of the correction's path KL is specific to the run, most of it in the last ten steps of the chain. Averaging the correction over runs and switching it off at the end of the chain are untested remedies.
-- **Bias at nonzero tilt.** The correction is exact at zero tilt only. Its remaining bias is second order in theory and unresolved in our measurements.
-- **Differentiable rewards.** When the reward has a gradient, ReFL and DRaFT reach a higher reward than any model here, off the image manifold. Using the gradient without leaving the manifold, for instance in the SMC proposal that generates EBC's data, is open.
-- **Scope.** One model, one reward and one tilt strength. In a smaller experiment on MNIST, RTB overtakes EBC at about ten times the compute. The claim is compute efficiency, not a better limit.
-
-Comments are welcome by [email](mailto:{{ site.author.email }}).
-
-## Implementation Notes
-
-The sampler is DDIM with $$\eta=1$$ on 100 steps, which is the ancestral DDPM chain on that grid. The SMC sweep is URGE without gradients, with $$N=64$$ particles per prompt. It resamples at a few fixed steps with the reward of the predicted clean image as potential; the potential increments telescope, so the weighted endpoints are consistent for $$q$$. Both $$\epsilon_{\mathrm{EBC}}$$ and $$\epsilon_{\mathrm{null}}$$ are LoRAs of rank 8 on the UNet, trained by the denoising loss on the guided prediction for 4000 steps of batch size 8, with early stopping on held-out endpoints.
-
-One UNet evaluation on one image counts as one forward-equivalent, a guided step as two and a backward pass as two. Every method is evaluated with three images per prompt. The learning rates of DPOK, RTB and Adjoint Matching are picked in a sweep at EBC's compute, and the models are shown at twice that compute. Section 5.3 and the run-specific shares of Section 3.3 use fewer runs, as stated there.
-
-Figures 1 and 2 use exact networks, computed by quadrature, and the same 100-step chain.
 
 ## References
 

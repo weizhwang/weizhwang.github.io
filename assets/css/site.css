@@ -838,6 +838,23 @@ a:hover {
   border-radius: 6px;
 }
 
+/* one label above each of the four columns of images */
+.fig-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  max-width: 460px;
+  margin: 0 auto 8px;
+  color: var(--text-2);
+  font-size: 0.72rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.fig-cols span {
+  padding: 0 6px;
+}
+
 .table-scroll {
   overflow-x: auto;
 }
