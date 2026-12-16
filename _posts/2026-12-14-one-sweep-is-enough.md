@@ -4,7 +4,10 @@ title: "One unbiased sweep is enough: consolidating inference-time scaling into 
 date: 2026-12-14
 permalink: /blog/one-sweep-is-enough/
 math: true
-note: "Work in progress"
+alt:
+  url: /blog/one-sweep-is-enough/zh/
+  lang: zh-CN
+  label: "中文版"
 lead_on_page: false
 lead: "Inference-time scaling steers a diffusion model toward a reward with an ensemble of particles, and pays for the ensemble again at every sample. We train on the weighted endpoints of a single such sweep, remove the drift that the trainer adds, and put the result into one network."
 excerpt: "Inference-time scaling steers a diffusion model toward a reward with an ensemble of particles, and pays for the ensemble again at every sample. We train on the weighted endpoints of a single such sweep, remove the drift that the trainer adds, and put the result into one network."
@@ -292,7 +295,7 @@ Several problems are open.
 - **Differentiable rewards.** When the reward has a gradient, ReFL and DRaFT reach a higher reward than any model here, off the image manifold. Using the gradient without leaving the manifold, for instance in the SMC proposal that generates EBC's data, is open.
 - **Scope.** One model, one reward and one tilt strength. In a smaller experiment on MNIST, RTB overtakes EBC at about ten times the compute. The claim is compute efficiency, not a better limit.
 
-A paper is in preparation. Comments are welcome by [email](mailto:{{ site.author.email }}).
+Comments are welcome by [email](mailto:{{ site.author.email }}).
 
 ## Implementation Notes
 

@@ -4,12 +4,16 @@ layout: site
 {% comment %}
   A blog post: date, title, an optional lead, then the body in one column.
   Front matter: lead (one or two sentences, shown under the title and in the
-  blog list; lead_on_page: false keeps it to the list), note (a short status
-  line), math (true loads MathJax for $$...$$ in the body).
+  blog list; lead_on_page: false keeps it to the list), math (true loads
+  MathJax for $$...$$ in the body).
+  Two languages: each version names the other in alt (url, lang, label). The
+  translation also sets lang and translation: true, which keeps it out of the
+  blog list.
   In formulas, \class{t-a}{...}, t-b and t-c colour a term (site.css).
 {% endcomment %}
+{% include base_path %}
 <article class="post">
-<p class="post__meta"><time datetime="{{ page.date | date: "%Y-%m-%d" }}">{{ page.date | date: "%B %-d, %Y" }}</time>{% if page.note %}<span>{{ page.note }}</span>{% endif %}</p>
+<p class="post__meta"><time datetime="{{ page.date | date: "%Y-%m-%d" }}">{% if page.lang == "zh-CN" %}{{ page.date | date: "%Y 年 %-m 月 %-d 日" }}{% else %}{{ page.date | date: "%B %-d, %Y" }}{% endif %}</time>{% if page.alt %}<a href="{{ base_path }}{{ page.alt.url }}" lang="{{ page.alt.lang }}" hreflang="{{ page.alt.lang }}">{{ page.alt.label }}</a>{% endif %}</p>
 <h1 class="post__title">{{ page.title }}</h1>
 {%- if page.lead and page.lead_on_page != false %}
 <p class="post__lead">{{ page.lead }}</p>
@@ -22,8 +26,26 @@ layout: site
 <script>
   window.MathJax = {
     tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
-    options: { skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"] }
+    options: { skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"] },
+    startup: {
+      pageReady: function () { return MathJax.startup.defaultPageReady().then(bindPunctuation); }
+    }
   };
+  // a browser may break the line between a formula and the comma after it: keep them together
+  function bindPunctuation() {
+    document.querySelectorAll(".post__body mjx-container:not([display])").forEach(function (math) {
+      var before = math.previousSibling, after = math.nextSibling;
+      var open = before && before.nodeType === 3 && /[(（“]$/.exec(before.data);
+      var close = after && after.nodeType === 3 && /^[.,;:)，。、；：）”]+/.exec(after.data);
+      if (!open && !close) return;
+      var span = document.createElement("span");
+      span.style.whiteSpace = "nowrap";
+      math.parentNode.insertBefore(span, math);
+      if (open) { before.data = before.data.slice(0, -1); span.append(open[0]); }
+      span.append(math);
+      if (close) { after.data = after.data.slice(close[0].length); span.append(close[0]); }
+    });
+  }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" async></script>
 {%- endif %}

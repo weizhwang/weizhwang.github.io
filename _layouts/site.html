@@ -7,11 +7,15 @@
 {% endcomment %}
 {% include base_path %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ page.lang | default: "en" }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {% include seo.html %}
+{%- if page.alt %}
+<link rel="alternate" hreflang="{{ page.lang | default: "en" }}" href="{{ base_path }}{{ page.url }}">
+<link rel="alternate" hreflang="{{ page.alt.lang }}" href="{{ base_path }}{{ page.alt.url }}">
+{%- endif %}
 <script>
   (function () {
     var theme = null;

@@ -678,6 +678,11 @@ a:hover {
   line-height: 1.6;
 }
 
+.post-item__alt {
+  margin-top: 8px;
+  font-size: 0.85rem;
+}
+
 .post {
   margin-top: 40px;
 }
@@ -691,14 +696,10 @@ a:hover {
   font-size: 0.85rem;
 }
 
-.post__meta span {
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+.post__meta a::before {
+  content: "·";
+  margin-right: 12px;
+  color: var(--text-3);
 }
 
 .post__title {
@@ -931,6 +932,35 @@ a:hover {
   text-align: right;
 }
 
+/* Chinese posts: no tracking, looser lines, a serif that has the characters */
+:lang(zh-CN) .post__title,
+:lang(zh-CN) .post__body h2 {
+  font-family: "Iowan Old Style", Palatino, Georgia, "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+/* break the title at punctuation, not inside a word */
+:lang(zh-CN) .post__title {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+:lang(zh-CN) .post__body {
+  line-height: 1.85;
+}
+
+:lang(zh-CN) .grid th:last-child,
+:lang(zh-CN) .grid td:last-child {
+  white-space: nowrap;
+}
+
+:lang(zh-CN) .grid th,
+:lang(zh-CN) .results thead th {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .post__body mjx-container[display="true"] {
   overflow-x: auto;
   overflow-y: hidden;
@@ -1023,5 +1053,9 @@ a:hover {
 
   .post__title {
     font-size: 1.7rem;
+  }
+
+  :lang(zh-CN) .post__title {
+    font-size: 1.5rem;
   }
 }

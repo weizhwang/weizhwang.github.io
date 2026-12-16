@@ -7,16 +7,19 @@ permalink: /blog/
 {% include base_path %}
 
 <h1 class="page-title">Blog</h1>
-<p class="page-lead">Notes on work in progress.</p>
 
 <section class="section post-list">
 {% for post in site.posts %}
+{%- if post.translation %}{% continue %}{% endif %}
 <article class="post-item">
 <time datetime="{{ post.date | date: "%Y-%m-%d" }}">{{ post.date | date: "%b %-d, %Y" }}</time>
 <div>
 <a class="post-item__title" href="{{ base_path }}{{ post.url }}">{{ post.title }}</a>
 {%- if post.lead %}
 <p class="post-item__lead">{{ post.lead }}</p>
+{%- endif %}
+{%- if post.alt %}
+<p class="post-item__alt"><a href="{{ base_path }}{{ post.alt.url }}" lang="{{ post.alt.lang }}" hreflang="{{ post.alt.lang }}">{{ post.alt.label }}</a></p>
 {%- endif %}
 </div>
 </article>
