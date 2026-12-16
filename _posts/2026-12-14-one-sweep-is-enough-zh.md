@@ -260,6 +260,8 @@ $$\epsilon_{\mathrm{cv}}$$ 每步要调用三次网络。我们把它蒸馏进�
 
 提升能迁移到新的 prompt，靠的是控制变量。只用 EBC 时，训练 prompt 上有提升，留出 prompt 上仍在基座附近，HPS 还更低。我们实现的 IIF 在这个算力下崩溃了，这一项只跑过一次：它的路径权重退化，每个 prompt 有 8 个样本，有效样本量只剩 1。
 
+这个提升有两点局限。一是图像的多样性下降：同一个训练 prompt 的图像之间，平均 CLIP 距离在蒸馏后的学生上比基座低 15%，在三个网络的版本上低 23%。二是优势在算力效率，不在长期训练的极限：在 MNIST 上的一个较小的实验里，算力加到约十倍时 RTB 会超过 EBC。
+
 ### 5.3 只靠放大解释不了这个提升
 
 我们的主要结果用了 $$\beta=3$$，而基线训练完就直接使用。对 DPOK、RTB 和 Adjoint Matching 来说，null 模型就是基座本身，因为 $$\lambda=0$$ 时它们在基座处的梯度为零。所以它们的控制变量就是沿自身更新方向的外推。这补不上差距：同样用 $$\beta=2$$ 或 $$3$$ 放大之后，三者在训练 prompt 上仍比 EBC 加 null 控制变量低 0.38 到 1.62 IR。这项比较只用了一次训练。
@@ -275,10 +277,36 @@ ReFL、DRaFT 和 AlignProp 让奖励的梯度反向穿过采样器。它们要�
 我们统计有多少图像落在基座的图像流形上。流形这样估计：在 CLIP 空间里，以同一 prompt 的基座样本为中心取近邻球 [20]。在训练 prompt 上，新抽的基座样本有 79% 落在流形上，EBC 加 null 控制变量的图像有 77%。三种奖励梯度方法在每次运行里都不超过 10%。在相同的 IR 下，它们的 HPS 也低于基座直接从 $$N$$ 个样本里挑最好的所能达到的水平。
 
 <figure class="fig-photo">
-<div class="fig-cols" lang="en"><span>a photo of a bench and a sports ball</span><span>a photo of a toothbrush and a snowboard</span><span>a photo of a toaster and an oven</span><span>a photo of a broccoli and a vase</span></div>
-<img src="/images/blog/ebc/samples.jpg" alt="四个 prompt 的生成图像，排成三行。" width="1044" height="788">
-<figcaption><strong>图 3.</strong> ReFL 画出了两个物体，但画风总是同一种过饱和的样子。前四个训练 prompt 各一张图，prompt 原文写在各列上方。从上到下：Stable Diffusion v1.5；EBC 加 null 控制变量（\(\beta=3\)）；ReFL，算力为 EBC 的两倍。</figcaption>
+<div class="fig-cols" lang="en"><span>a photo of a bench and a sports ball</span><span>a photo of a toothbrush and a snowboard</span><span>a photo of a toaster and an oven</span><span>a photo of a tennis racket and a wine glass</span></div>
+<img src="/images/blog/ebc/samples-v2.jpg" alt="四个 prompt 的生成图像，排成三行。" width="1044" height="784">
+<figcaption><strong>图 3.</strong> ReFL 画出了两个物体，但画风总是同一种过饱和的样子。挑选的四个训练 prompt 各一张图，prompt 原文写在各列上方。从上到下：Stable Diffusion v1.5；EBC 加 null 控制变量（\(\beta=3\)）；ReFL，算力为 EBC 的两倍。</figcaption>
 </figure>
+
+## 6. 三条可以带走的直觉
+
+EBC 只是一个模型上的一个方法。下面三点，换到别的地方应该也用得上。
+
+### 6.1 先不带奖励，把训练流程空跑一遍
+
+微调带来的变化，等于奖励的作用加上训练流程自己的作用，只有空白对照能把两者分开。IIF 带奖励时 IR 落到 −2.04，不带奖励时也落到 −2.01（各只跑过一次），可见让它崩溃的不是奖励。RWR 和 RAFT 在留出 prompt 上低于基座，减掉训练流程自身的漂移之后就不再低于基座（第 5.4 节）。这个对照只多花一次训练，在怪罪奖励或方法之前，值得先做。
+
+同样的比较也解释了强度旋钮为什么有效。出自同一个训练流程的两个网络带着相同的误差，相减时误差抵消，剩下的方向才可以放大。Autoguidance [21] 放大的也是两个网络之差，那里的两个网络是一个模型，以及它的一个更小、训练更少的版本。
+
+### 6.2 Reward hacking 有一部分就是离开流形
+
+在训练 prompt 上，只用 EBC 时有 57% 的图落在基座的图像流形上，加上 null 控制变量后是 80%（两者都测过的那一次运行）。数据和奖励完全相同。在相同的 IR 下，HPS 也从低于基座“$$N$$ 选最优”的水平，变成不低于它。
+
+留在流形上，奖励仍有提升的空间：基座 16 选 1 的 IR 是 1.34，选出的图有 72% 在流形上。离开流形也不保证换来奖励：算力用到 EBC 的一半时，ReFL 的一次运行 IR 只有 −0.65，比基座还低，流形上只剩 2% 的图。
+
+但这只是一部分。ReFL 的奖励并不全是钻空子得来的：图 3 里它确实画出了两个物体。从 $$q$$ 采样本身也不是保险。在较早的一个 CIFAR-10 实验里，奖励含有一个无界的颜色项，SMC 采出来的就是纯色方块。$$q$$ 和 $$\hat p$$ 的支撑相同，但奖励足够强时，它的质量会移到基座几乎从不生成的图像上。
+
+### 6.3 SMC 的样本同时带着形状和分布
+
+一组加权粒子说明了两件事：流形在哪里，以及 $$q$$ 的质量在流形上怎样分布。两部分的大小相差很远。可复现的更新，EBC 有 749 nats，从没见过权重的 null 网络也有 698 nats；两者之差才带着奖励的信息，只有 15.7 nats（第 3.3 节）。把 null 的部分理解为到达 $$\mathcal M$$ 的方式，把差理解为 $$\mathcal M$$ 上的密度，沿用的是第 4.2 节的图景；在 Stable Diffusion 上我们还没有测量过这个拆分。
+
+这个图景也能说明 SMC 塌缩时丢掉了什么。奖励集中在少数几个 mode 上时，有用的粒子很少，重采样不断复制它们，其余的 mode 就消失了。在 CIFAR-10 上，目标由两个类别组成，用 512 个粒子跑一次几乎只剩一类，类别比例的误差是 0.43；用 2048 个粒子，误差是 0.12。活下来的粒子仍然是基座能生成的样本。丢掉的主要是各个 mode 之间的比例，也就是分布，而不是形状。
+
+这提示了一个方向：用大量便宜的不加权样本学形状，把加权样本只花在学分布上。我们还没有试过。
 
 ## 参考文献
 
@@ -303,4 +331,5 @@ ReFL、DRaFT 和 AlignProp 让奖励的梯度反向穿过采样器。它们要�
 <li>Xiaoshi Wu, Yiming Hao, Keqiang Sun, et al. Human Preference Score v2: A Solid Benchmark for Evaluating Human Preferences of Text-to-Image Synthesis. <a href="https://arxiv.org/abs/2306.09341">arXiv:2306.09341</a>, 2023.</li>
 <li>Dhruba Ghosh, Hanna Hajishirzi, Ludwig Schmidt. GenEval: An Object-Focused Framework for Evaluating Text-to-Image Alignment. <a href="https://arxiv.org/abs/2310.11513">arXiv:2310.11513</a>, 2023.</li>
 <li>Tuomas Kynkäänniemi, Tero Karras, Samuli Laine, Jaakko Lehtinen, Timo Aila. Improved Precision and Recall Metric for Assessing Generative Models. <a href="https://arxiv.org/abs/1904.06991">arXiv:1904.06991</a>, 2019.</li>
+<li>Tero Karras, Miika Aittala, Tuomas Kynkäänniemi, Jaakko Lehtinen, Timo Aila, Samuli Laine. Guiding a Diffusion Model with a Bad Version of Itself. <a href="https://arxiv.org/abs/2406.02507">arXiv:2406.02507</a>, 2024.</li>
 </ol>

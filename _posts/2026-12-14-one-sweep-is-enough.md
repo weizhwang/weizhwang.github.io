@@ -258,6 +258,8 @@ Against DPOK, the best on-policy baseline, EBC with the null control variate is 
 
 The control variate is what makes the gain transfer. EBC alone gains on the training prompts and stays near the base on held-out prompts, with lower HPS. Our implementation of IIF collapses at this compute, in the one run we have: its path weights degenerate to an effective sample size of 1 of 8 per prompt.
 
+The gain has two limits. The images become less varied: the mean CLIP distance between images of one training prompt is 15% below the base's for the student and 23% below for the three-network model. And the advantage is in compute, not in the limit of long training. In a smaller experiment on MNIST, RTB overtakes EBC at about ten times the compute.
+
 ### 5.3 Amplification Alone Does Not Explain the Gain
 
 Our main result uses $$\beta=3$$, while the baselines are used as trained. For DPOK, RTB and Adjoint Matching the null model is the base itself, because their gradients vanish at the base when $$\lambda=0$$. Their control variate is therefore the extrapolation along their own update. It does not close the gap. Amplified by the same $$\beta=2$$ or $$3$$, all three stay behind EBC with the null control variate by 0.38 to 1.62 IR on the training prompts. This comparison uses one training run.
@@ -273,10 +275,36 @@ ReFL, DRaFT and AlignProp backpropagate the reward through the sampler. They nee
 We count the images that lie on the base's image manifold, estimated by nearest-neighbor balls around base samples of the same prompt in CLIP space [20]. On the training prompts these are 79% of fresh base samples and 77% of the images of EBC with the null control variate. For the three reward-gradient methods the share is at most 10% in every run. At equal IR, their HPS is also below what the base reaches by picking the best of $$N$$ samples.
 
 <figure class="fig-photo">
-<div class="fig-cols" lang="en"><span>a photo of a bench and a sports ball</span><span>a photo of a toothbrush and a snowboard</span><span>a photo of a toaster and an oven</span><span>a photo of a broccoli and a vase</span></div>
-<img src="/images/blog/ebc/samples.jpg" alt="A grid of generated images for four prompts in three rows." width="1044" height="788">
-<figcaption><strong>Figure 3.</strong> ReFL draws both objects, but always in the same over-saturated style. One image for each of the first four training prompts, written above the columns. Rows, top to bottom: Stable Diffusion v1.5; EBC with the null control variate (\(\beta=3\)); ReFL at twice EBC's compute.</figcaption>
+<div class="fig-cols" lang="en"><span>a photo of a bench and a sports ball</span><span>a photo of a toothbrush and a snowboard</span><span>a photo of a toaster and an oven</span><span>a photo of a tennis racket and a wine glass</span></div>
+<img src="/images/blog/ebc/samples-v2.jpg" alt="A grid of generated images for four prompts in three rows." width="1044" height="784">
+<figcaption><strong>Figure 3.</strong> ReFL draws both objects, but always in the same over-saturated style. One image for each of four selected training prompts, written above the columns. Rows, top to bottom: Stable Diffusion v1.5; EBC with the null control variate (\(\beta=3\)); ReFL at twice EBC's compute.</figcaption>
 </figure>
+
+## 6. Three Intuitions to Take Away
+
+EBC is one method on one model. These three points should be useful beyond it.
+
+### 6.1 Run the Trainer Without the Reward First
+
+The change that fine-tuning makes is the effect of the reward plus the effect of the trainer, and only a blank control tells them apart. IIF ends at an IR of −2.04 with the reward and at −2.01 without it, in the one run we have of each, so the reward is not what breaks it. RWR and RAFT fall below the base on held-out prompts, and no longer do once the trainer's own drift is subtracted (Section 5.4). The control costs one extra training run, and it is worth making before blaming the reward or the method.
+
+The same comparison explains why the strength knob works. Two networks from one trainer share its errors. The errors cancel in the difference, and what remains can be amplified. Autoguidance [21] also amplifies the difference of two networks, there a model and a smaller, less-trained version of it.
+
+### 6.2 Part of Reward Hacking Is Leaving the Manifold
+
+On the training prompts, 57% of the images of EBC alone lie on the base's image manifold, and 80% with the null control variate, in the run where we measured both. The data and the reward are the same. At equal IR, HPS goes from below what the base reaches by picking the best of $$N$$ samples to no lower than it.
+
+Staying on the manifold leaves room for reward: the best of 16 base samples has an IR of 1.34, and 72% of these images are on it. Leaving it does not guarantee reward: at half of EBC's compute, one run of ReFL has an IR of −0.65, below the base, with 2% of its images on the manifold.
+
+This is only a part of the story. Not all of ReFL's reward is hacked: in Figure 3 it does draw both objects. And sampling $$q$$ is not a protection by itself. In an earlier experiment on CIFAR-10 with an unbounded color term in the reward, SMC returned plain blocks of color. $$q$$ has the same support as $$\hat p$$, but a strong enough reward moves its mass to images that the base almost never draws.
+
+### 6.3 SMC Samples Carry a Shape and a Density
+
+A set of weighted particles says where the manifold is, and how $$q$$ spreads its mass over it. The two parts have very different sizes. The reproducible update has 749 nats for EBC and 698 for the null network, which never sees a weight; their difference, which carries the reward, has 15.7 (Section 3.3). Reading the null's part as the way onto $$\mathcal M$$ and the difference as the density on it follows the picture of Section 4.2. We have not measured this split on Stable Diffusion.
+
+The picture also says what is lost when SMC collapses. If the reward is concentrated on a few modes, few particles carry useful weight, resampling copies them, and modes disappear. On CIFAR-10, with a target made of two classes, a sweep of 512 particles kept almost only one class, with an error of 0.43 in the class proportions. With 2048 particles the error was 0.12. The particles that survive are still samples that the base can draw. What is lost is mostly the proportions between modes: the density, not the shape.
+
+This suggests a direction: learn the shape from many cheap unweighted samples, and spend the weighted ones on the density only. We have not tested it.
 
 ## References
 
@@ -301,4 +329,5 @@ We count the images that lie on the base's image manifold, estimated by nearest-
 <li>Xiaoshi Wu, Yiming Hao, Keqiang Sun, et al. Human Preference Score v2: A Solid Benchmark for Evaluating Human Preferences of Text-to-Image Synthesis. <a href="https://arxiv.org/abs/2306.09341">arXiv:2306.09341</a>, 2023.</li>
 <li>Dhruba Ghosh, Hanna Hajishirzi, Ludwig Schmidt. GenEval: An Object-Focused Framework for Evaluating Text-to-Image Alignment. <a href="https://arxiv.org/abs/2310.11513">arXiv:2310.11513</a>, 2023.</li>
 <li>Tuomas Kynkäänniemi, Tero Karras, Samuli Laine, Jaakko Lehtinen, Timo Aila. Improved Precision and Recall Metric for Assessing Generative Models. <a href="https://arxiv.org/abs/1904.06991">arXiv:1904.06991</a>, 2019.</li>
+<li>Tero Karras, Miika Aittala, Tuomas Kynkäänniemi, Jaakko Lehtinen, Timo Aila, Samuli Laine. Guiding a Diffusion Model with a Bad Version of Itself. <a href="https://arxiv.org/abs/2406.02507">arXiv:2406.02507</a>, 2024.</li>
 </ol>
